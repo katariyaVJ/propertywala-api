@@ -69,21 +69,21 @@ class EmployeeResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->isOwner() || (auth()->user()?->hasAdminPermission('users.manage') ?? false);
+        return auth()->user()?->isAdmin() || (auth()->user()?->hasAdminPermission('users.manage') ?? false);
     }
 
     public static function canCreate(): bool
     {
-        return auth()->user()?->isOwner() || (auth()->user()?->hasAdminPermission('users.manage') ?? false);
+        return auth()->user()?->isAdmin() || (auth()->user()?->hasAdminPermission('users.manage') ?? false);
     }
 
     public static function canEdit($record): bool
     {
-        if (in_array(strtolower($record->role ?? ''), ['admin', 'owner', 'superadmin'])) {
-            return auth()->user()?->isOwner() ?? false;
+        if ($record->isAdmin()) {
+            return auth()->user()?->isAdmin() ?? false;
         }
 
-        return auth()->user()?->isOwner() || (auth()->user()?->hasAdminPermission('users.manage') ?? false);
+        return auth()->user()?->isAdmin() || (auth()->user()?->hasAdminPermission('users.manage') ?? false);
     }
 
     public static function canDelete($record): bool
@@ -92,22 +92,22 @@ class EmployeeResource extends Resource
             return false;
         }
 
-        // 1. Only Owner / Admin has the permission to delete employees
-        if (!auth()->user()?->isOwner()) {
+        // 1. Only Admin has the permission to delete employees
+        if (!auth()->user()?->isAdmin()) {
             return false;
         }
 
-        // 2. Cannot delete own logged-in account
+        // 2. Admin cannot delete their own active account
         if ($record->id === auth()->id()) {
             return false;
         }
 
-        // 3. Admin / Owner accounts are protected; only employees can be deleted
-        if (in_array(strtolower((string) $record->role), ['admin', 'owner', 'superadmin', 'super_admin'])) {
+        // 3. Admin account cannot be deleted; only employees can be deleted
+        if ($record->isAdmin()) {
             return false;
         }
 
-        // 4. Owner can delete employees
+        // 4. Admin can delete employees
         return true;
     }
 
@@ -119,7 +119,7 @@ class EmployeeResource extends Resource
         return parent::getEloquentQuery()
             ->where(function ($query) {
                 $query->whereIn('role', ['Employee', 'employee', 'Staff', 'staff', 'Manager', 'manager', 'Telecaller', 'telecaller', 'Field Executive', 'field executive'])
-                      ->orWhereIn('role', ['admin', 'owner', 'superadmin', 'SuperAdmin', 'Admin']);
+                      ->orWhereIn('role', ['admin', 'superadmin', 'SuperAdmin', 'Admin']);
             });
     }
 
@@ -161,31 +161,12 @@ class EmployeeResource extends Resource
                         ->required(fn (string $context): bool => $context === 'create')
                         ->helperText('Required when creating an employee. Leave blank on edit to keep unchanged.'),
 
-                    Forms\Components\Select::make('role')
-                        ->label('Role')
-                        ->options([
-                            'Employee' => 'Employee',
-                            'Staff' => 'Staff',
-                            'Manager' => 'Manager',
-                            'Telecaller' => 'Telecaller',
-                            'Field Executive' => 'Field Executive',
-                        ])
-                        ->default('Employee')
-                        ->required()
-                        ->native(false)
-                        ->helperText('Designated role for this staff member.'),
-
                     Forms\Components\TextInput::make('phone')
                         ->label('Mobile Number')
                         ->tel()
                         ->placeholder('e.g. 9876500001')
                         ->nullable()
                         ->unique(table: 'users', column: 'phone', ignoreRecord: true),
-
-                    Forms\Components\TextInput::make('city')
-                        ->label('Branch City')
-                        ->default('Surat')
-                        ->maxLength(80),
                 ])->columns(2),
 
             Forms\Components\Section::make('Role & Feature Permissions')
@@ -209,21 +190,8 @@ class EmployeeResource extends Resource
                         ->options(static::getAllPermissions())
                         ->columns(2)
                         ->bulkToggleable()
-                        ->helperText('Owner always has full system access. Employees will only see enabled modules.'),
+                        ->helperText('Admin always has full system access. Employees will only see enabled modules.'),
                 ]),
-
-            Forms\Components\Section::make('Account Status & Controls')
-                ->schema([
-                    Forms\Components\Toggle::make('is_blocked')
-                        ->label('Block Employee Access')
-                        ->helperText('When enabled, employee is immediately prevented from logging into the admin panel.')
-                        ->default(false),
-
-                    Forms\Components\Textarea::make('block_reason')
-                        ->label('Reason for Suspension')
-                        ->visible(fn (Forms\Get $get) => (bool) $get('is_blocked'))
-                        ->columnSpanFull(),
-                ])->columns(2),
         ]);
     }
 
@@ -252,21 +220,11 @@ class EmployeeResource extends Resource
                     ->searchable()
                     ->copyable(),
 
-                Tables\Columns\TextColumn::make('role')
-                    ->label('Role')
-                    ->badge()
-                    ->color(fn (string $state): string => match (strtolower($state)) {
-                        'admin', 'owner', 'superadmin' => 'danger',
-                        'manager' => 'warning',
-                        'employee', 'staff' => 'primary',
-                        default => 'info',
-                    }),
-
                 Tables\Columns\TextColumn::make('access_summary')
                     ->label('Access Permissions')
                     ->state(function (User $record): string {
-                        if ($record->isOwner()) {
-                            return '⚡ Full Access (Owner)';
+                        if ($record->isAdmin()) {
+                            return '⚡ Full Access (Admin)';
                         }
                         $perms = $record->admin_permissions ?? [];
                         $total = count(static::getAllPermissions());
@@ -304,57 +262,53 @@ class EmployeeResource extends Resource
                     ->falseLabel('Active Employees Only'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()
-                    ->label('Edit')
-                    ->icon('heroicon-o-pencil-square')
-                    ->button()
-                    ->size('sm'),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make()
+                        ->label('Edit')
+                        ->icon('heroicon-o-pencil-square'),
 
-                Tables\Actions\DeleteAction::make()
-                    ->label('Delete')
-                    ->icon('heroicon-o-trash')
-                    ->button()
-                    ->size('sm')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Delete Employee')
-                    ->modalDescription(fn (User $record) => "Are you sure you want to delete employee {$record->name} [{$record->employee_code}]? This action cannot be undone.")
-                    ->visible(fn (User $record): bool => static::canDelete($record)),
+                    Tables\Actions\Action::make('block')
+                        ->label('Block')
+                        ->icon('heroicon-o-no-symbol')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Suspend Employee Access')
+                        ->modalDescription(fn (User $record) => "Are you sure you want to block {$record->name}? They will be logged out and cannot access the admin panel.")
+                        ->action(function (User $record) {
+                            $record->update(['is_blocked' => true, 'block_reason' => 'Suspended by Admin']);
+                            Notification::make()
+                                ->title('Employee Blocked')
+                                ->body("{$record->name}'s access has been suspended.")
+                                ->warning()
+                                ->send();
+                        })
+                        ->visible(fn (User $record) => !$record->is_blocked && !$record->isAdmin()),
 
-                Tables\Actions\Action::make('block')
-                    ->label('Block')
-                    ->icon('heroicon-o-no-symbol')
-                    ->color('warning')
-                    ->button()
-                    ->size('sm')
-                    ->requiresConfirmation()
-                    ->modalHeading('Suspend Employee Access')
-                    ->modalDescription(fn (User $record) => "Are you sure you want to block {$record->name}? They will be logged out and cannot access the admin panel.")
-                    ->action(function (User $record) {
-                        $record->update(['is_blocked' => true, 'block_reason' => 'Suspended by Admin']);
-                        Notification::make()
-                            ->title('Employee Blocked')
-                            ->body("{$record->name}'s access has been suspended.")
-                            ->warning()
-                            ->send();
-                    })
-                    ->visible(fn (User $record) => !$record->is_blocked && !$record->isOwner()),
+                    Tables\Actions\Action::make('unblock')
+                        ->label('Unblock')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->action(function (User $record) {
+                            $record->update(['is_blocked' => false, 'block_reason' => null]);
+                            Notification::make()
+                                ->title('Employee Access Restored')
+                                ->body("{$record->name} can now log into the admin panel again.")
+                                ->success()
+                                ->send();
+                        })
+                        ->visible(fn (User $record) => (bool) $record->is_blocked && !$record->isAdmin()),
 
-                Tables\Actions\Action::make('unblock')
-                    ->label('Unblock')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->button()
-                    ->size('sm')
-                    ->action(function (User $record) {
-                        $record->update(['is_blocked' => false, 'block_reason' => null]);
-                        Notification::make()
-                            ->title('Employee Access Restored')
-                            ->body("{$record->name} can now log into the admin panel again.")
-                            ->success()
-                            ->send();
-                    })
-                    ->visible(fn (User $record) => (bool) $record->is_blocked && !$record->isOwner()),
+                    Tables\Actions\DeleteAction::make()
+                        ->label('Delete')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Delete Employee')
+                        ->modalDescription(fn (User $record) => "Are you sure you want to delete employee {$record->name} [{$record->employee_code}]? This action cannot be undone.")
+                        ->visible(fn (User $record): bool => static::canDelete($record)),
+                ])
+                ->icon('heroicon-m-ellipsis-vertical')
+                ->tooltip('Actions'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -362,7 +316,7 @@ class EmployeeResource extends Resource
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->filter(fn (User $record) => static::canDelete($record))->each->delete();
                         })
-                        ->visible(fn () => auth()->user()?->isOwner()),
+                        ->visible(fn () => auth()->user()?->isAdmin()),
                 ]),
             ]);
     }

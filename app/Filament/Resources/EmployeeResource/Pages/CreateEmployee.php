@@ -13,8 +13,9 @@ class CreateEmployee extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Enforce or preserve chosen employee role
-        $data['role'] = $data['role'] ?? 'Employee';
+        // Enforce employee role and default branch city
+        $data['role'] = 'Employee';
+        $data['city'] = $data['city'] ?? 'Surat';
 
         // Explicitly ensure password is standard bcrypt/argon hashed
         if (!empty($data['password'])) {

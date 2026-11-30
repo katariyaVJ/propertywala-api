@@ -116,23 +116,52 @@
         transform: translateY(-1px);
     }
 
-    /* Spacing Optimization - Eliminating awkward empty gaps */
+    /* Spacing Optimization - Eliminating awkward empty gaps on all screens */
+    .fi-main-ctn,
     .fi-main {
-        padding-top: 1rem !important;
-        padding-bottom: 2rem !important;
+        padding-top: 0.5rem !important;
+        padding-bottom: 1.5rem !important;
         max-width: 1440px !important;
         margin: 0 auto !important;
     }
 
-    .fi-page-header {
-        margin-bottom: 1rem !important;
+    .fi-page {
+        gap: 0.65rem !important;
+    }
+
+    .fi-page-header,
+    .fi-header {
+        margin-top: 0 !important;
+        margin-bottom: 0.35rem !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        gap: 0.25rem !important;
+    }
+
+    .fi-breadcrumbs {
+        margin-bottom: 0.15rem !important;
+        margin-top: 0 !important;
+    }
+
+    .fi-header-heading {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
     }
 
     .fi-section {
-        margin-bottom: 1.25rem !important;
+        margin-bottom: 0.85rem !important;
         border-radius: 12px !important;
         border: 1px solid #e2e8f0 !important;
         box-shadow: var(--pw-shadow-sm) !important;
+    }
+
+    .fi-ta {
+        margin-top: 0 !important;
+    }
+
+    .fi-form-actions {
+        margin-top: 0.75rem !important;
+        padding-top: 0.5rem !important;
     }
 
     /* Elegant Custom Scrollbar */
@@ -154,11 +183,6 @@
     /* Canvas Layout */
     .fi-layout, .fi-main, .fi-body {
         background-color: var(--pw-surface) !important;
-    }
-
-    .fi-main {
-        padding-top: 1.25rem !important;
-        padding-bottom: 2.5rem !important;
     }
 
     /* Topbar - Glassmorphism */
@@ -302,16 +326,26 @@
         font-size: 0.7rem !important;
         text-transform: uppercase !important;
         letter-spacing: 0.07em !important;
-        padding: 0.85rem 1rem !important;
+        padding: 0.55rem 0.85rem !important;
         border-bottom: 1px solid #e2e8f0 !important;
         white-space: nowrap !important;
     }
 
     .fi-ta-cell {
-        padding: 0.9rem 1rem !important;
+        padding: 0.45rem 0.85rem !important;
         vertical-align: middle !important;
-        font-size: 0.88rem !important;
+        font-size: 0.86rem !important;
         border-bottom: 1px solid #f1f5f9 !important;
+    }
+
+    .fi-ta-text {
+        padding-top: 0.2rem !important;
+        padding-bottom: 0.2rem !important;
+    }
+
+    .fi-ta-col-wrp {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
     }
 
     .fi-ta-row {
@@ -461,10 +495,12 @@
 
     /* Action Dropdown & Modals */
     .fi-dropdown-panel {
-        border-radius: 14px !important;
+        z-index: 99999 !important;
+        border-radius: 12px !important;
         border: 1px solid #e2e8f0 !important;
         box-shadow: 0 16px 36px -6px rgba(15, 23, 42, 0.16) !important;
         padding: 6px !important;
+        background-color: #ffffff !important;
     }
 
     .fi-dropdown-list-item {
@@ -502,61 +538,37 @@
             width: 100% !important;
         }
         .fi-ta-cell, .fi-ta-header-cell {
-            padding: 0.7rem 0.6rem !important;
+            padding: 0.5rem 0.5rem !important;
             font-size: 0.8rem !important;
         }
         .fi-wi-stats-overview-stat {
             padding: 1rem !important;
         }
     }
+
+    /* Topbar compact polish */
+    .fi-topbar {
+        height: 3.5rem !important;
+    }
+    .fi-topbar-nav {
+        height: 3.5rem !important;
+    }
 </style>
 
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        // Global Livewire request failure interceptor for proper admin error messaging
-        if (typeof Livewire !== 'undefined') {
-            Livewire.hook('request', ({ fail }) => {
-                fail(({ status, preventDefault }) => {
-                    if (status === 419) {
-                        preventDefault();
-                        if (window.Filament && window.Filament.notifications) {
-                            window.Filament.notifications.notify({
-                                status: 'warning',
-                                title: 'Session Expired',
-                                body: 'Your admin session has timed out. Reloading page...',
-                            });
-                        }
-                        setTimeout(() => window.location.reload(), 1500);
-                    } else if (status === 403) {
-                        preventDefault();
-                        if (window.Filament && window.Filament.notifications) {
-                            window.Filament.notifications.notify({
-                                status: 'danger',
-                                title: 'Access Restricted',
-                                body: 'You do not have permission to execute this administrative action.',
-                            });
-                        }
-                    } else if (status === 404) {
-                        preventDefault();
-                        if (window.Filament && window.Filament.notifications) {
-                            window.Filament.notifications.notify({
-                                status: 'danger',
-                                title: 'Record Not Found',
-                                body: 'The requested property, user, or record was not found or has been removed.',
-                            });
-                        }
-                    } else if (status >= 500) {
-                        preventDefault();
-                        if (window.Filament && window.Filament.notifications) {
-                            window.Filament.notifications.notify({
-                                status: 'danger',
-                                title: 'System Error',
-                                body: 'An unexpected issue occurred while processing. Please refresh and try again.',
-                            });
-                        }
-                    }
-                });
-            });
+document.addEventListener('DOMContentLoaded', function () {
+    // Universal robust 3-dot dropdown trigger fix across all tables
+    document.addEventListener('click', function (e) {
+        var trigger = e.target.closest('.fi-dropdown-trigger');
+        if (!trigger) return;
+
+        var dropdown = trigger.closest('.fi-dropdown');
+        if (!dropdown) return;
+
+        var panel = dropdown.querySelector('.fi-dropdown-panel');
+        if (panel && panel._x_isShown && !panel.trigger) {
+            panel._x_isShown = false;
         }
-    });
+    }, true);
+});
 </script>

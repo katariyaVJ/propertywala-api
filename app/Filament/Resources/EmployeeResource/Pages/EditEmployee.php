@@ -52,14 +52,48 @@ class EditEmployee extends EditRecord
 
     protected function getHeaderActions(): array
     {
+        return [];
+    }
+
+    protected function getFormActions(): array
+    {
         return [
+            $this->getSaveFormAction(),
+            $this->getCancelFormAction(),
+            Actions\Action::make('block')
+                ->label(fn (): string => $this->getRecord()?->is_blocked ? 'Unblock Employee' : 'Block Employee')
+                ->icon(fn (): string => $this->getRecord()?->is_blocked ? 'heroicon-o-check-circle' : 'heroicon-o-no-symbol')
+                ->color(fn (): string => $this->getRecord()?->is_blocked ? 'success' : 'warning')
+                ->button()
+                ->requiresConfirmation()
+                ->modalHeading(fn (): string => $this->getRecord()?->is_blocked ? 'Restore Employee Access' : 'Suspend Employee Access')
+                ->modalDescription(fn () => $this->getRecord()?->is_blocked 
+                    ? "Are you sure you want to unblock {$this->getRecord()?->name}? They will be able to access the admin panel."
+                    : "Are you sure you want to block {$this->getRecord()?->name}? They will be logged out and cannot access the admin panel.")
+                ->action(function () {
+                    $record = $this->getRecord();
+                    $isBlocked = (bool) $record->is_blocked;
+                    $record->update([
+                        'is_blocked' => !$isBlocked,
+                        'block_reason' => !$isBlocked ? 'Suspended by Admin' : null,
+                    ]);
+                    Notification::make()
+                        ->title(!$isBlocked ? 'Employee Blocked' : 'Employee Access Restored')
+                        ->body(!$isBlocked ? "{$record->name}'s access has been suspended." : "{$record->name} can now log into the admin panel again.")
+                        ->status(!$isBlocked ? 'warning' : 'success')
+                        ->send();
+                })
+                ->visible(fn (): bool => !($this->getRecord()?->isAdmin())),
+
             Actions\DeleteAction::make()
                 ->label('Delete')
                 ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->button()
                 ->requiresConfirmation()
                 ->modalHeading('Delete Employee')
-                ->modalDescription(fn () => "Are you sure you want to delete employee {$this->record->name} [{$this->record->employee_code}]? This action cannot be undone.")
-                ->visible(fn (): bool => EmployeeResource::canDelete($this->record)),
+                ->modalDescription(fn () => "Are you sure you want to delete employee {$this->getRecord()?->name} [{$this->getRecord()?->employee_code}]? This action cannot be undone.")
+                ->visible(fn (): bool => EmployeeResource::canDelete($this->getRecord())),
         ];
     }
 

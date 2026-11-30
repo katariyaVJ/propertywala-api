@@ -30,8 +30,8 @@ class User extends Authenticatable implements FilamentUser
 
         $role = strtolower((string) $this->role);
 
-        // Owner / Administrator has full panel access
-        if (in_array($role, ['admin', 'superadmin', 'super_admin', 'owner'], true)) {
+        // Administrator has full panel access
+        if (in_array($role, ['admin', 'superadmin', 'super_admin'], true)) {
             return true;
         }
 
@@ -43,9 +43,17 @@ class User extends Authenticatable implements FilamentUser
         return false;
     }
 
+    public function isAdmin(): bool
+    {
+        return in_array(strtolower((string) $this->role), ['admin', 'superadmin', 'super_admin'], true);
+    }
+
+    /**
+     * Admin and Owner are the exact same concept; standardized to Admin.
+     */
     public function isOwner(): bool
     {
-        return in_array(strtolower((string) $this->role), ['admin', 'superadmin', 'super_admin', 'owner'], true);
+        return $this->isAdmin();
     }
 
     public function isEmployee(): bool

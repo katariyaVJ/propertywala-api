@@ -51,6 +51,7 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => Blade::render('@include("filament.custom-styling")')
             )
             ->sidebarCollapsibleOnDesktop()
+            ->globalSearch(false)
             ->navigationGroups([
                 'Real Estate & Bank Auctions',
                 'Staff & Lead Management',
