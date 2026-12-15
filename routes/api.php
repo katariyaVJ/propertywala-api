@@ -28,6 +28,9 @@ Route::get('/v1/health', function () {
     ]);
 });
 
+// RevenueCat Webhook for Android & iOS Subscriptions
+Route::post('/webhooks/revenuecat', [\App\Http\Controllers\Api\RevenueCatWebhookController::class, 'handle']);
+
 Route::prefix('v1')->group(function () {
 
     // 1. Authentication & Session Module (Mobile + Password, No OTP)

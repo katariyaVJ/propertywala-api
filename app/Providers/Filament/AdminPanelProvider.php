@@ -55,6 +55,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Real Estate & Bank Auctions',
                 'Staff & Lead Management',
+                'Subscriptions & Revenue',
                 'Services & Expert Directory',
             ])
             ->resources([
@@ -63,6 +64,7 @@ class AdminPanelProvider extends PanelProvider
                 \App\Filament\Resources\CityResource::class,
                 \App\Filament\Resources\BuyerLeadResource::class,
                 \App\Filament\Resources\EmployeeResource::class,
+                \App\Filament\Resources\ProMembershipResource::class,
                 \App\Filament\Resources\ServiceProfessionalResource::class,
             ])
             ->pages([
@@ -71,6 +73,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 StatsOverviewWidget::class,
+                \App\Filament\Widgets\StaffTargetChartWidget::class,
                 Widgets\AccountWidget::class,
             ])
             ->middleware([

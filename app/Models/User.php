@@ -120,4 +120,9 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasMany(ServiceProfessional::class);
     }
+
+    public function createdProperties(): HasMany
+    {
+        return $this->hasMany(Property::class, 'created_by_user_id');
+    }
 }

@@ -167,6 +167,15 @@ class EmployeeResource extends Resource
                         ->placeholder('e.g. 9876500001')
                         ->nullable()
                         ->unique(table: 'users', column: 'phone', ignoreRecord: true),
+
+                    Forms\Components\TextInput::make('daily_target')
+                        ->label('Daily Property Target')
+                        ->numeric()
+                        ->default(10)
+                        ->minValue(1)
+                        ->maxValue(500)
+                        ->required()
+                        ->helperText('Number of properties/vehicles this employee should list per day (default: 10).'),
                 ])->columns(2),
 
             Forms\Components\Section::make('Role & Feature Permissions')
@@ -238,6 +247,36 @@ class EmployeeResource extends Resource
                     })
                     ->badge()
                     ->color(fn (string $state): string => str_contains($state, 'Full Access') ? 'success' : 'warning'),
+
+                Tables\Columns\TextColumn::make('today_progress')
+                    ->label("Today's Target")
+                    ->state(function (User $record): string {
+                        $todayCount = \App\Models\Property::where('is_deleted', false)
+                            ->whereDate('created_at', \Carbon\Carbon::today())
+                            ->where('created_by_user_id', $record->id)
+                            ->count();
+                        $target = (int) ($record->daily_target ?: 10);
+                        return "{$todayCount} / {$target}";
+                    })
+                    ->badge()
+                    ->color(function (User $record): string {
+                        $todayCount = \App\Models\Property::where('is_deleted', false)
+                            ->whereDate('created_at', \Carbon\Carbon::today())
+                            ->where('created_by_user_id', $record->id)
+                            ->count();
+                        $target = (int) ($record->daily_target ?: 10);
+                        if ($todayCount >= $target) return 'success';
+                        if ($todayCount > 0) return 'warning';
+                        return 'danger';
+                    }),
+
+                Tables\Columns\TextColumn::make('total_listed')
+                    ->label('Total Listed')
+                    ->state(fn (User $record): int => \App\Models\Property::where('is_deleted', false)
+                        ->where('created_by_user_id', $record->id)
+                        ->count())
+                    ->badge()
+                    ->color('primary'),
 
                 Tables\Columns\IconColumn::make('is_blocked')
                     ->label('Active Status')
@@ -319,6 +358,13 @@ class EmployeeResource extends Resource
                         ->visible(fn () => auth()->user()?->isAdmin()),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            \App\Filament\Resources\EmployeeResource\RelationManagers\ListedPropertiesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

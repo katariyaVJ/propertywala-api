@@ -14,16 +14,24 @@ class ProMembershipResource extends Resource
 {
     protected static ?string $model = ProMembership::class;
 
-    protected static bool $shouldRegisterNavigation = false;
+    protected static ?string $navigationGroup = 'Subscriptions & Revenue';
+
+    protected static ?string $navigationLabel = 'Subscriptions & Revenue';
+
+    protected static ?string $modelLabel = 'Subscription';
+
+    protected static ?string $pluralModelLabel = 'Subscriptions & Revenue';
+
+    protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
     public static function shouldRegisterNavigation(): bool
     {
-        return false;
+        return auth()->user()?->isAdmin() ?? false;
     }
 
     public static function canViewAny(): bool
     {
-        return false;
+        return auth()->user()?->isAdmin() ?? false;
     }
 
     public static function canCreate(): bool
@@ -69,8 +77,10 @@ class ProMembershipResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('user.name')->searchable(),
                 Tables\Columns\TextColumn::make('user.phone')->searchable(),
-                Tables\Columns\TextColumn::make('plan_name')->badge(),
-                Tables\Columns\TextColumn::make('price_paid')->money('INR'),
+                Tables\Columns\TextColumn::make('plan_name')->label('Plan')->badge(),
+                Tables\Columns\TextColumn::make('price_paid')->label('Amount (₹)')->money('INR')->sortable(),
+                Tables\Columns\TextColumn::make('store')->label('Store')->badge()->color('info')->placeholder('PLAY_STORE'),
+                Tables\Columns\TextColumn::make('transaction_id')->label('Txn ID')->searchable()->copyable()->placeholder('—'),
                 Tables\Columns\TextColumn::make('contacts_used')
                     ->label('Quota Used')
                     ->formatStateUsing(fn ($record) => "{$record->contacts_used} / {$record->contact_limit}"),
@@ -81,7 +91,8 @@ class ProMembershipResource extends Resource
                         'Expired' => 'danger',
                         default => 'secondary',
                     }),
-                Tables\Columns\TextColumn::make('valid_until')->dateTime('d M Y')->sortable(),
+                Tables\Columns\TextColumn::make('created_at')->label('Date')->dateTime('d M Y')->sortable(),
+                Tables\Columns\TextColumn::make('valid_until')->label('Valid Until')->dateTime('d M Y')->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options([
