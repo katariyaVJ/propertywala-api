@@ -38,7 +38,7 @@ class AuthController extends Controller
             'password_confirmation' => ['nullable', 'string', 'same:password'],
             'confirm_pass' => ['nullable', 'string', 'same:password'],
             'city' => ['nullable', 'string', 'max:80'],
-            'role' => ['nullable', 'string', 'max:50'],
+            'role' => ['nullable', 'string', 'in:Buyer / Tenant,Owner / Seller,Agent / Broker,buyer,seller,owner,agent'],
         ], [
             'name.required' => 'Full name is compulsory.',
             'name.min' => 'Full name must be at least 3 characters.',
@@ -107,12 +107,13 @@ class AuthController extends Controller
             return $this->errorResponse('Please enter your 10-digit mobile number.', 422);
         }
 
-        // Search user by 10-digit mobile or variations
-        $user = User::where('phone', $cleanMobile)
-            ->orWhere('phone', '+91 ' . $cleanMobile)
-            ->orWhere('phone', '+91' . $cleanMobile)
-            ->orWhere('phone', 'LIKE', '%' . $cleanMobile)
-            ->first();
+        // Search user by exact indexed 10-digit mobile or +91 variations (no leading wildcard LIKE)
+        $user = User::whereIn('phone', [
+            $cleanMobile,
+            '+91' . $cleanMobile,
+            '+91 ' . $cleanMobile,
+            '91' . $cleanMobile,
+        ])->first();
 
         if (!$user || !Hash::check($request->input('password'), $user->password)) {
             return $this->errorResponse('Login failed! Invalid mobile number or password.', 401);
@@ -203,7 +204,7 @@ class AuthController extends Controller
             'alt_phone' => ['sometimes', 'nullable', 'string', 'max:20'],
             'altPhone' => ['sometimes', 'nullable', 'string', 'max:20'],
             'city' => ['sometimes', 'string', 'max:80'],
-            'role' => ['sometimes', 'string', 'max:50'],
+            'role' => ['sometimes', 'string', 'in:Buyer / Tenant,Owner / Seller,Agent / Broker,buyer,seller,owner,agent'],
             'notification_updates' => ['sometimes', 'boolean'],
             'notificationUpdates' => ['sometimes', 'boolean'],
         ]);

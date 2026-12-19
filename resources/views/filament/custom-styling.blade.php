@@ -557,17 +557,51 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Universal robust 3-dot dropdown trigger fix across all tables
+    // Pure Vanilla JS 3-dot dropdown handler (works even if Alpine/x-float fails)
     document.addEventListener('click', function (e) {
         var trigger = e.target.closest('.fi-dropdown-trigger');
-        if (!trigger) return;
+        if (trigger) {
+            e.preventDefault();
+            e.stopPropagation();
 
-        var dropdown = trigger.closest('.fi-dropdown');
-        if (!dropdown) return;
+            var dropdown = trigger.closest('.fi-dropdown');
+            var panel = dropdown ? dropdown.querySelector('.fi-dropdown-panel') : null;
+            if (!panel) return;
 
-        var panel = dropdown.querySelector('.fi-dropdown-panel');
-        if (panel && panel._x_isShown && !panel.trigger) {
-            panel._x_isShown = false;
+            var isCurrentlyOpen = panel.style.display === 'block';
+
+            // Close all other open dropdowns
+            document.querySelectorAll('.fi-dropdown-panel').forEach(function (p) {
+                p.style.display = 'none';
+            });
+
+            if (!isCurrentlyOpen) {
+                var rect = trigger.getBoundingClientRect();
+                var spaceBelow = window.innerHeight - rect.bottom;
+                var right = Math.max(8, window.innerWidth - rect.right);
+
+                panel.style.position = 'fixed';
+                panel.style.zIndex = '99999';
+                panel.style.right = right + 'px';
+                panel.style.left = 'auto';
+
+                if (spaceBelow < 220 && rect.top > 220) {
+                    panel.style.top = 'auto';
+                    panel.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
+                } else {
+                    panel.style.bottom = 'auto';
+                    panel.style.top = (rect.bottom + 6) + 'px';
+                }
+                panel.style.display = 'block';
+            }
+            return;
+        }
+
+        // Click outside: close any open dropdowns unless clicking inside a panel
+        if (!e.target.closest('.fi-dropdown-panel')) {
+            document.querySelectorAll('.fi-dropdown-panel').forEach(function (p) {
+                p.style.display = 'none';
+            });
         }
     }, true);
 });

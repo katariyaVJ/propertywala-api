@@ -15,64 +15,53 @@
 
 @php
     use Filament\Support\Enums\MaxWidth;
-
-    $sizeConfig = collect([
-        'availableHeight' => $availableHeight,
-        'availableWidth' => $availableWidth,
-        'padding' => $sizePadding,
-    ])->filter()->toJson();
 @endphp
 
 <div
     x-data="{
+        isOpen: false,
+        panelStyle: 'display: none;',
+
         toggle: function (event) {
-            var panel = this.$refs.panel;
-            if (!panel) return;
-
-            // Fix Filament v3 x-float bug where _x_isShown is mistakenly initialized to true by the config object
-            if (panel._x_isShown && !panel.trigger) {
-                panel._x_isShown = false;
+            if (this.isOpen) {
+                this.close();
+                return;
             }
 
-            if (panel._x_isShown) {
-                if (typeof panel.close === 'function') {
-                    panel.close();
-                }
+            var trigger = this.$refs.trigger;
+            var rect = trigger ? trigger.getBoundingClientRect() : { bottom: 100, top: 100, right: window.innerWidth - 20 };
+            var spaceBelow = window.innerHeight - rect.bottom;
+            var right = Math.max(8, window.innerWidth - rect.right);
+
+            if (spaceBelow < 220 && rect.top > 220) {
+                var bottom = window.innerHeight - rect.top + 6;
+                this.panelStyle = 'display: block; position: fixed; z-index: 99999; right: ' + right + 'px; left: auto; bottom: ' + bottom + 'px; top: auto;';
             } else {
-                if (typeof panel.open === 'function') {
-                    panel.open(event);
-                }
+                var top = rect.bottom + 6;
+                this.panelStyle = 'display: block; position: fixed; z-index: 99999; right: ' + right + 'px; left: auto; top: ' + top + 'px; bottom: auto;';
             }
+
+            this.isOpen = true;
         },
 
         open: function (event) {
-            var panel = this.$refs.panel;
-            if (!panel) return;
-            if (panel._x_isShown && !panel.trigger) {
-                panel._x_isShown = false;
-            }
-            if (typeof panel.open === 'function') {
-                panel.open(event);
+            if (! this.isOpen) {
+                this.toggle(event);
             }
         },
 
-        close: function (event) {
-            var panel = this.$refs.panel;
-            if (!panel) return;
-            if (panel.trigger && typeof panel.close === 'function') {
-                panel.close();
-            } else {
-                panel._x_isShown = false;
-                if (typeof panel._x_doHide === 'function') {
-                    panel._x_doHide();
-                }
-            }
+        close: function () {
+            this.isOpen = false;
+            this.panelStyle = 'display: none;';
         },
     }"
-    {{ $attributes->class(['fi-dropdown']) }}
+    x-on:click.outside="close()"
+    x-on:keydown.escape.window="close()"
+    {{ $attributes->class(['fi-dropdown relative']) }}
 >
     <div
-        x-on:click="toggle"
+        x-ref="trigger"
+        x-on:click.stop="toggle($event)"
         {{ $trigger->attributes->class(['fi-dropdown-trigger flex cursor-pointer']) }}
     >
         {{ $trigger }}
@@ -80,19 +69,16 @@
 
     @if (! \Filament\Support\is_slot_empty($slot))
         <div
-            x-cloak
-            x-float{{ $placement ? ".placement.{$placement}" : '' }}{{ $size ? '.size' : '' }}{{ $flip ? '.flip' : '' }}{{ $shift ? '.shift' : '' }}{{ $teleport ? '.teleport' : '' }}{{ $offset ? '.offset' : '' }}="{ offset: {{ $offset }}, {{ $size ? ('size: ' . $sizeConfig) : '' }} }"
             x-ref="panel"
-            x-transition:enter-start="opacity-0"
-            x-transition:leave-end="opacity-0"
+            x-bind:style="panelStyle"
+            style="display: none;"
             @if ($attributes->has('wire:key'))
                 wire:ignore.self
                 wire:key="{{ $attributes->get('wire:key') }}.panel"
             @endif
             @class([
-                'fi-dropdown-panel absolute z-10 w-screen divide-y divide-gray-100 rounded-lg bg-white shadow-lg ring-1 ring-gray-950/5 transition dark:divide-white/5 dark:bg-gray-900 dark:ring-white/10',
+                'fi-dropdown-panel fixed z-50 w-screen divide-y divide-gray-100 rounded-lg bg-white shadow-lg ring-1 ring-gray-950/5 dark:divide-white/5 dark:bg-gray-900 dark:ring-white/10',
                 match ($width) {
-                    // These max width classes need to be `!important` otherwise they will be usurped by the Floating UI "size" middleware.
                     MaxWidth::ExtraSmall, 'xs' => '!max-w-xs',
                     MaxWidth::Small, 'sm' => '!max-w-sm',
                     MaxWidth::Medium, 'md' => '!max-w-md',
@@ -108,9 +94,6 @@
                     default => $width,
                 },
                 'overflow-y-auto' => $maxHeight || $size,
-            ])
-            @style([
-                ('max-height: ' . e($maxHeight)) => $maxHeight,
             ])
         >
             {{ $slot }}

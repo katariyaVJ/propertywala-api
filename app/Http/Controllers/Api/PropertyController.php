@@ -132,9 +132,14 @@ class PropertyController extends Controller
     public function show(int $id, Request $request): JsonResponse
     {
         $property = Property::with(['images', 'user:id,name,role,city'])->findOrFail($id);
-        $property->increment('views_count');
-
         $user = $request->user('sanctum');
+
+        $isOwnerOrAdmin = $user && ($user->id === $property->user_id || $user->isAdmin());
+        if (!$isOwnerOrAdmin && ($property->is_deleted || $property->status !== 'Active')) {
+            return $this->errorResponse('Property not found or not yet published.', 404);
+        }
+
+        $property->increment('views_count');
         $isUnlocked = false;
         $isSaved = false;
 

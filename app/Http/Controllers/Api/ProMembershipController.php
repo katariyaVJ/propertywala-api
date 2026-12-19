@@ -130,11 +130,18 @@ class ProMembershipController extends Controller
      */
     public function verifyPayment(Request $request): JsonResponse
     {
+        if (app()->environment('production')) {
+            return $this->errorResponse(
+                'Direct payment verification is disabled in production. Subscriptions are activated automatically via verified RevenueCat webhooks.',
+                403
+            );
+        }
+
         $request->validate([
-            'order_id' => ['nullable', 'string'],
-            'orderId' => ['nullable', 'string'],
-            'payment_id' => ['nullable', 'string'],
-            'paymentId' => ['nullable', 'string'],
+            'order_id' => ['required_without:orderId', 'string', 'max:120'],
+            'orderId' => ['required_without:order_id', 'string', 'max:120'],
+            'payment_id' => ['required_without:paymentId', 'string', 'max:120'],
+            'paymentId' => ['required_without:payment_id', 'string', 'max:120'],
         ]);
 
         $user = $request->user();
@@ -200,24 +207,25 @@ class ProMembershipController extends Controller
             ], 'Contact details already unlocked previously.');
         }
 
-        // 2. Fetch active membership with remaining quota
-        $membership = ProMembership::where('user_id', $user->id)
-            ->where('status', 'Active')
-            ->where('valid_until', '>', now())
-            ->whereColumn('contacts_used', '<', 'contact_limit')
-            ->lockForUpdate()
-            ->first();
-
-        if (!$membership) {
-            return $this->errorResponse(
-                'You need an active Pro Membership with available contact quota to unlock direct seller contacts.',
-                403,
-                ['code' => 'PRO_MEMBERSHIP_REQUIRED']
-            );
-        }
-
+        // 2. Wrap lockForUpdate inside DB transaction to prevent quota race conditions
         DB::beginTransaction();
         try {
+            $membership = ProMembership::where('user_id', $user->id)
+                ->where('status', 'Active')
+                ->where('valid_until', '>', now())
+                ->whereColumn('contacts_used', '<', 'contact_limit')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$membership) {
+                DB::rollBack();
+                return $this->errorResponse(
+                    'You need an active Pro Membership with available contact quota to unlock direct seller contacts.',
+                    403,
+                    ['code' => 'PRO_MEMBERSHIP_REQUIRED']
+                );
+            }
+
             $membership->increment('contacts_used');
             $membership->increment('opt_lock_version');
 

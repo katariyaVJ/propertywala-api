@@ -14,10 +14,19 @@ class RevenueCatWebhookController extends Controller
 {
     public function handle(Request $request): JsonResponse
     {
-        $authHeader = $request->header('Authorization');
-        $expectedSecret = config('services.revenuecat.webhook_secret');
+        $authHeader = (string) $request->header('Authorization', '');
+        $expectedSecret = (string) config('services.revenuecat.webhook_secret', '');
 
-        if ($expectedSecret && $authHeader !== 'Bearer ' . $expectedSecret && $authHeader !== $expectedSecret) {
+        if ($expectedSecret === '') {
+            Log::error('RevenueCat webhook secret is not configured.');
+            return response()->json(['message' => 'Webhook not configured'], 500);
+        }
+
+        $providedToken = str_starts_with($authHeader, 'Bearer ')
+            ? substr($authHeader, 7)
+            : $authHeader;
+
+        if (!hash_equals($expectedSecret, $providedToken)) {
             return response()->json(['message' => 'Unauthorized webhook'], 401);
         }
 
@@ -44,6 +53,14 @@ class RevenueCatWebhookController extends Controller
         $validUntil = $expirationAtMs ? Carbon::createFromTimestampMs($expirationAtMs) : now()->addMonth();
 
         if (in_array($type, ['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE', 'UNCANCELLATION'], true)) {
+            // Idempotency: prevent duplicate revenue & membership rows on webhook retry
+            if ($transactionId && ProMembership::where('transaction_id', $transactionId)->exists()) {
+                return response()->json(['status' => 'duplicate_ignored']);
+            }
+
+            $productLower = strtolower((string) $productId);
+            $contactLimit = str_contains($productLower, 'vip') ? 200 : (str_contains($productLower, 'starter') ? 3 : 40);
+
             ProMembership::create([
                 'user_id' => $user->id,
                 'plan_name' => $productId,
@@ -51,7 +68,7 @@ class RevenueCatWebhookController extends Controller
                 'currency' => $currency,
                 'store' => $store,
                 'transaction_id' => $transactionId,
-                'contact_limit' => 40,
+                'contact_limit' => $contactLimit,
                 'contacts_used' => 0,
                 'valid_from' => $validFrom,
                 'valid_until' => $validUntil,

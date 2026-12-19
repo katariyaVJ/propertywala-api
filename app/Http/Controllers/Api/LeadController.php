@@ -109,7 +109,7 @@ class LeadController extends Controller
         $user = $request->user();
         $property = Property::findOrFail($propertyId);
 
-        if ($property->user_id !== $user->id && $user->role !== 'admin') {
+        if ($property->user_id !== $user->id && !$user->isAdmin()) {
             return $this->errorResponse('Unauthorized to view leads for this property', 403);
         }
 

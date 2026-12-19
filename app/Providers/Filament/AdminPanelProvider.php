@@ -74,6 +74,7 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 StatsOverviewWidget::class,
                 \App\Filament\Widgets\StaffTargetChartWidget::class,
+                \App\Filament\Widgets\StaffPropertiesTableWidget::class,
                 Widgets\AccountWidget::class,
             ])
             ->middleware([
